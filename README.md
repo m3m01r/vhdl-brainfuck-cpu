@@ -4,6 +4,15 @@ An 8-bit CPU written in VHDL that executes [Brainfuck](https://en.wikipedia.org/
 
 This started as a university assignment (FIT VUT, INP course, 2024) and was completed as a personal project.
 
+## Highlights
+
+- Complete CPU implemented in VHDL: FSM, registers, multiplexers and memory interface
+- One synchronous RAM shared by instructions and data
+- Nested loops without a stack, using a simple bracket counter
+- Extended instructions (`$`, `!`) and `@` delimiter for program/data layout
+- Verified with a GHDL + cocotb testbench (11 tests, including a decimal printf program)
+- Simulator and FPGA scripts for QuestaSim and PYNQ/Vivado included
+
 ## Features
 
 - 8-bit data cells and a 13-bit address space (8K cells)
@@ -49,6 +58,65 @@ The design is split into a few small processes:
 - `next_state_logic` - computes the next state and all control signals
 
 All state transitions happen on the clock edge. The RAM is synchronous, so instructions that read and then write a cell use a few extra states to wait for the data. This is why the FSM has several short states such as `PLUS1`...`PLUS4` and `MINUS1`...`MINUS4`.
+
+### Control flow
+
+```mermaid
+stateDiagram-v2
+    [*] --> IDLE
+    IDLE --> START : EN=1
+    START --> SREAD
+    SREAD --> START : not at sign
+    SREAD --> INIT : at sign
+    SREAD --> HALT : zero byte
+    INIT --> GET
+    HALT --> HALT
+    GET --> READ
+    READ --> PLUS1 : plus
+    READ --> MINUS1 : minus
+    READ --> GT : right
+    READ --> LS : left
+    READ --> DOT1 : print
+    READ --> COMMA1 : input
+    READ --> LBRAC1 : open bracket
+    READ --> RBRAC1 : close bracket
+    READ --> BUCK1 : dollar
+    READ --> EXCLAM1 : exclamation
+    READ --> STOP : at sign
+    READ --> GET : other char
+    GT --> GET
+    LS --> GET
+    PLUS1 --> PLUS2
+    PLUS2 --> PLUS3
+    PLUS3 --> PLUS4
+    PLUS4 --> GET
+    MINUS1 --> MINUS2
+    MINUS2 --> MINUS3
+    MINUS3 --> MINUS4
+    MINUS4 --> GET
+    DOT1 --> DOT2
+    DOT2 --> GET
+    COMMA1 --> COMMA2
+    COMMA2 --> COMMA3
+    COMMA3 --> GET
+    LBRAC1 --> LBRAC2
+    LBRAC2 --> GET : cell not zero
+    LBRAC2 --> LBRAC3 : cell is zero
+    LBRAC3 --> GET : CNT zero
+    LBRAC3 --> LBRAC4 : CNT nonzero
+    LBRAC4 --> LBRAC3
+    RBRAC1 --> RBRAC2
+    RBRAC2 --> GET : cell is zero
+    RBRAC2 --> RBRAC3 : cell not zero
+    RBRAC3 --> GET : CNT zero
+    RBRAC3 --> RBRAC4 : CNT nonzero
+    RBRAC4 --> RBRAC3
+    BUCK1 --> BUCK2
+    BUCK2 --> GET
+    EXCLAM1 --> EXCLAM2
+    EXCLAM2 --> GET
+    STOP --> [*]
+```
 
 ## Repository structure
 
